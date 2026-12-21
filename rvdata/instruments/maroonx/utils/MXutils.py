@@ -12,6 +12,8 @@ import astropy.units as u
 from collections import OrderedDict
 import os
 from astroquery.simbad import Simbad
+from pyvo.dal.exceptions import DALServiceError
+from requests.exceptions import RequestException
 import warnings
 
 
@@ -154,12 +156,23 @@ def get_catalogInfo(object_name):
         Contains Gaia DR3/DR2 source identifier, systemic
         radial velocity (km/s), catalog parallax in mas,
         catalog proper motion RA and dec in arcsec/yr.
+        If SIMBAD cannot be reached, every value is None and
+        a warning is issued, so the catalog keywords are left
+        blank instead of failing the whole conversion.
     """
-    cat = {}
-    simbad = Simbad()
-    simbad.add_votable_fields("ids", "rvz_radvel", "plx_value",
-                              "pmdec", "pmra")
-    res = simbad.query_object(object_name)
+    cat = dict.fromkeys(("csrc", "cid", "crv", "cplx", "cpmr", "cpmd"))
+    try:
+        simbad = Simbad()
+        simbad.add_votable_fields("ids", "rvz_radvel", "plx_value",
+                                  "pmdec", "pmra")
+        res = simbad.query_object(object_name)
+    except (DALServiceError, RequestException, OSError) as exc:
+        warnings.warn(
+            f"SIMBAD lookup for '{object_name}' failed; catalog keywords "
+            f"will be left blank: {exc}",
+            RuntimeWarning,
+        )
+        return cat
     if res is None:
         raise RuntimeError(f"SIMBAD returned no data for '{object_name}'")
 
