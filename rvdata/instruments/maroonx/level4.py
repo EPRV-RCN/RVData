@@ -151,7 +151,12 @@ class MAROONXRV4(RV4):
         phead["RVERR"] = erv_sel/1000
         phead["RVMETHOD"] = "SERVAL"
         phead["BERV"] = berv
-        phead["SYSVEL"] = float(phdr['CRV2'])
+        # CRV2 is blank when the SIMBAD lookup failed at L2 time; the
+        # standard's default for SYSVEL is UNDEFINED.
+        try:
+            phead["SYSVEL"] = float(phdr.get('CRV2'))
+        except (TypeError, ValueError):
+            phead["SYSVEL"] = "UNDEFINED"
         self.set_header("PRIMARY", phead)
         ext_table["Name"].append("PRIMARY")
         ext_table["Description"].append("EPRV Standard FITS HEADER")
